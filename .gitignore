@@ -1,14 +1,28 @@
+# local secrets / legacy Telegram runtime data (unused by current code)
 .env
 cache/
-__pycache__/
-*.pyc
-~$*.xlsx
 *.session
 *.session-journal
-# legacy output, no longer generated (media download removed)
-media/
 
-# product images are never committed
+# Python / test artifacts
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.coverage
+htmlcov/
+
+# Office lock files
+~$*.xlsx
+
+# Refactoring prompt (not a project file)
+UNIVERSAL_REFACTORING_PROMPT.md
+
+# Generated WooCommerce output (format lives in settings.json)
+woocommerce_import.xlsx
+
+# Product images are never committed
 Product Images/
 *.webp
 *.jpg
@@ -21,6 +35,3 @@ Product Images/
 *.tiff
 *.svg
 *.ico
-
-# generated WooCommerce output (format lives in settings.json)
-woocommerce_import.xlsx
