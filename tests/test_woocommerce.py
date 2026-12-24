@@ -1,0 +1,164 @@
+"""Tests for the WooCommerce import sheet builder."""
+
+from conftest import read_rows
+from luxbaz_import_builder.woocommerce import build_import_sheet, main
+
+
+def header_index(rows):
+    return {name: i for i, name in enumerate(rows[0])}
+
+
+def row_by_sku(rows, sku):
+    idx = header_index(rows)["sku"]
+    return next(row for row in rows[1:] if row[idx] == sku)
+
+
+def value(rows, sku, column):
+    return row_by_sku(rows, sku)[header_index(rows)[column]]
+
+
+def test_build_requires_images_by_default(sample_project):
+    settings = sample_project["settings"]
+    stats = build_import_sheet(settings)
+    rows = read_rows(settings.output)
+
+    assert rows[0] == list(settings.output_headers)
+    assert len(rows) == 4  # header + FA-1001 parent + 2 variations
+    assert stats["products"] == 1
+    assert stats["variations"] == 2
+    assert stats["no_images"] == 4
+
+    assert value(rows, "FA-1001", "post_title") == "کیف تست کد FA-1001"
+    assert value(rows, "FA-1001", "regular_price") == 1000
+    assert value(rows, "FA-1001", "sale_price") == 800
+    assert value(rows, "FA-1001", "sale_tag") == "تخفیف خورده‌ها"
+    assert value(rows, "FA-1001", "categories") == (
+        "کیف زنانه>کیف دستی زنانه | کیف زنانه>کیف مجلسی زنانه"
+    )
+    assert value(rows, "FA-1001", "attribute:color") == "مشکی|آبی"
+    assert value(rows, "FA-1001", "attribute_name:color") == "رنگ"
+    assert value(rows, "FA-1001", "attribute:application") == "اداری|روزمره"
+    assert value(rows, "FA-1001", "attribute:material") == "چرم"
+    assert value(rows, "FA-1001", "attribute:dimention") == "20*25"
+    assert value(rows, "FA-1001", "attribute:strap") == "بند بلند"
+    assert value(rows, "FA-1001", "images") == (
+        "https://example.test/uploads/2026/12/FA-1001-main.webp"
+    )
+    assert value(rows, "FA-1001", "gallery_images") == (
+        "https://example.test/uploads/2026/12/FA-1001-black.webp|"
+        "https://example.test/uploads/2026/12/FA-1001-blue.webp"
+    )
+    assert value(rows, "FA-1001", "image_filename") == (
+        "FA-1001-main.webp|FA-1001-black.webp|FA-1001-blue.webp"
+    )
+
+    assert value(rows, "FA-1001-black", "post_type") == "product_variation"
+    assert value(rows, "FA-1001-black", "parent_sku") == "FA-1001"
+    assert value(rows, "FA-1001-black", "stock_quantity") == 2
+    assert value(rows, "FA-1001-black", "images") == (
+        "https://example.test/uploads/2026/12/FA-1001-black.webp"
+    )
+    assert value(rows, "FA-1001-black", "image_titles") == (
+        "کیف تست کد FA-1001 - مشکی"
+    )
+    assert value(rows, "FA-1001-blue", "stock_quantity") == 3
+    assert value(rows, "FA-1001-blue", "images") == (
+        "https://example.test/uploads/2026/12/FA-1001-blue.webp"
+    )
+
+
+def test_allow_no_images_exports_and_validates_rows(sample_project):
+    base = sample_project["settings"]
+    settings = base.with_overrides(require_images=False)
+    stats = build_import_sheet(settings)
+    rows = read_rows(settings.output)
+
+    assert len(rows) == 11  # header + 5 parents + 5 variations
+    assert stats["products"] == 5
+    assert stats["variations"] == 5
+    assert stats["duplicate"] == 1
+    assert stats["invalid"] == 1
+    assert stats["no_code"] == 1
+    assert stats["no_name"] == 1
+    assert stats["unknown_slug"] == 1
+
+    # Invalid discount is ignored (no sale price/tag).
+    assert value(rows, "FA-1002", "regular_price") == 500
+    assert value(rows, "FA-1002", "sale_price") is None
+    assert value(rows, "FA-1002", "sale_tag") is None
+    assert value(rows, "FA-1002", "categories") == "کیف زنانه>کیف دوشی زنانه"
+    assert value(rows, "FA-1002-blue", "stock_quantity") == 1
+
+    # Product without images is exported with empty image cells.
+    assert value(rows, "FA-1004", "images") is None
+    assert value(rows, "FA-1004", "gallery_images") is None
+
+    # Unknown color keeps the parent and skips the variation.
+    assert value(rows, "FA-1005", "attribute:color") == "بنفش"
+    assert not any(row[header_index(rows)["sku"]] == "FA-1005-"
+                   for row in rows[1:])
+
+    # Missing stock quantity falls back to out-of-stock label.
+    assert value(rows, "FA-1006", "stock_quantity") is None
+    assert value(rows, "FA-1006-black", "stock_quantity") == "ناموجود"
+
+
+def test_codes_filter_limits_exported_products(sample_project):
+    settings = sample_project["settings"].with_overrides(require_images=False)
+    stats = build_import_sheet(settings, codes="fa-1002")
+    rows = read_rows(settings.output)
+
+    assert stats["products"] == 1
+    assert stats["variations"] == 1
+    assert len(rows) == 3
+    assert row_by_sku(rows, "FA-1002") is not None
+    assert value(rows, "FA-1002-blue", "sku") == "FA-1002-blue"
+
+
+def test_no_fix_categories_keeps_raw_category_value(sample_project):
+    settings = sample_project["settings"].with_overrides(require_images=False)
+    build_import_sheet(settings, codes="FA-1002", no_fix_categories=True)
+    rows = read_rows(settings.output)
+    assert value(rows, "FA-1002", "categories") == "کیف زنانه>کیف دوشی"
+
+
+def test_cli_entrypoint_with_temp_settings(sample_project):
+    settings_path = sample_project["settings_path"]
+    out_path = sample_project["tmp_path"] / "cli_out.xlsx"
+    stats = main(
+        [
+            "--settings",
+            str(settings_path),
+            "--out",
+            str(out_path),
+            "--allow-no-images",
+            "--codes",
+            "FA-1001,FA-1002",
+        ]
+    )
+    assert stats["products"] == 2
+    rows = read_rows(out_path)
+    assert rows[0][0] == "post_type"
+    assert len(rows) == 6  # header + 2 parents + 3 variations
+
+
+def test_cli_can_override_source_and_color_map(sample_project):
+    settings_path = sample_project["settings_path"]
+    out_path = sample_project["tmp_path"] / "cli_out_override.xlsx"
+    stats = main(
+        [
+            "--settings",
+            str(settings_path),
+            "--src",
+            str(sample_project["source"]),
+            "--color-map",
+            str(sample_project["color_map"]),
+            "--images-dir",
+            str(sample_project["images_dir"]),
+            "--out",
+            str(out_path),
+            "--allow-no-images",
+        ]
+    )
+    assert stats["products"] == 5
+    assert out_path.exists()

@@ -5,7 +5,7 @@
     "output": "woocommerce_import.xlsx",
     "color_map": "../Common Data/color_mapping.xlsx",
     "standard_categories": "../Common Data/standard_categories.xlsx",
-    "images_dir": "../Image Processing/final image renamed"
+    "images_dir": "../Image Processing/data/output/site-ready"
   },
   "color_map": {
     "sheet": null,
@@ -18,7 +18,6 @@
     "url_base_date": null,
     "extensions": [".webp", ".jpg", ".jpeg", ".png", ".gif", ".avif"],
     "main_name_pattern": "(^main([-_\\s]|$))|([-_\\s]main([-_\\s]|$))",
-    "max_webp_kb": 100,
     "stopwords": [
       "the", "and", "with", "for", "light", "dark", "plain", "fabric",
       "stone", "charcoal", "design", "pattern", "hot", "stamped", "small",
@@ -42,7 +41,6 @@
   },
   "source_columns": {
     "code": "کد محصول",
-    "seller": "فروشنده",
     "name": "نام محصول ",
     "alt_name": "اسامی محصولات",
     "price": "قیمت فروش اصلی",
@@ -54,7 +52,7 @@
     "color": "رنگ",
     "strap": "نوع بند"
   },
-  "optional_source_columns": ["sale_price"],
+  "optional_source_columns": ["sale_price", "alt_name"],
   "output_columns": {
     "post_type": "post_type",
     "post_title": "post_title",
