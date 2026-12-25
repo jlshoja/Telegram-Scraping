@@ -1,5 +1,7 @@
 """Tests for the WooCommerce import sheet builder."""
 
+import openpyxl
+
 from conftest import read_rows
 from luxbaz_import_builder.woocommerce import build_import_sheet, main
 
@@ -113,6 +115,53 @@ def test_codes_filter_limits_exported_products(sample_project):
     assert len(rows) == 3
     assert row_by_sku(rows, "FA-1002") is not None
     assert value(rows, "FA-1002-blue", "sku") == "FA-1002-blue"
+
+
+def test_standard_category_without_کیف_prefix_does_not_warn(
+    sample_project, capsys
+):
+    std_path = sample_project["standard_categories"]
+    wb = openpyxl.load_workbook(std_path)
+    ws = wb.active
+    ws.append(("کیف زنانه", "کوله پشتی زنانه"))
+    wb.save(std_path)
+    wb.close()
+
+    source = sample_project["source"]
+    wb = openpyxl.load_workbook(source)
+    ws = wb.active
+    ws.append([
+        "FA-1007", "کوله تست", None, 500, None, "کوله پشتی",
+        None, None, None, "مشکی 1", None,
+    ])
+    wb.save(source)
+    wb.close()
+
+    settings = sample_project["settings"].with_overrides(require_images=False)
+    build_import_sheet(settings, codes="FA-1007")
+    output = capsys.readouterr().out
+
+    assert "unusual category value" not in output
+    rows = read_rows(settings.output)
+    assert value(rows, "FA-1007", "categories") == "کیف زنانه>کوله پشتی زنانه"
+
+
+def test_no_fix_categories_still_reports_unusual_prefix(sample_project, capsys):
+    source = sample_project["source"]
+    wb = openpyxl.load_workbook(source)
+    ws = wb.active
+    ws.append([
+        "FA-1008", "کوله خام", None, 500, None, "کوله پشتی",
+        None, None, None, None, None,
+    ])
+    wb.save(source)
+    wb.close()
+
+    settings = sample_project["settings"].with_overrides(require_images=False)
+    build_import_sheet(settings, codes="FA-1008", no_fix_categories=True)
+    output = capsys.readouterr().out
+
+    assert "unusual category value: 'کوله پشتی'" in output
 
 
 def test_no_fix_categories_keeps_raw_category_value(sample_project):

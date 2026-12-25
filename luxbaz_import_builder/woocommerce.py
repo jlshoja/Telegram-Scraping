@@ -186,11 +186,13 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
 
         cats = cell(row, header_index, src_cols["category"])
         categories = None
+        standardized = False
         if cats not in (None, ""):
             if std_map:
                 cats, unmatched = standardize_category(
                     cats, std_map, settings.category_aliases
                 )
+                standardized = cats is not None
                 if unmatched:
                     warnings.append(
                         f"row {excel_row}: {code} category not in "
@@ -207,13 +209,14 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
                     stats["category_fixed"] += 1
             if cats:
                 parts = [p.strip() for p in str(cats).split("|") if p.strip()]
-                required_prefix = values["category_required_prefix"]
-                for part in parts:
-                    if not part.startswith(required_prefix):
-                        warnings.append(
-                            f"row {excel_row}: {code} unusual category value: "
-                            f"{part!r}"
-                        )
+                if not standardized:
+                    required_prefix = values["category_required_prefix"]
+                    for part in parts:
+                        if not part.startswith(required_prefix):
+                            warnings.append(
+                                f"row {excel_row}: {code} unusual category value: "
+                                f"{part!r}"
+                            )
                 categories = " | ".join(
                     f"{values['category_parent']}>{part}" for part in parts
                 ) or None

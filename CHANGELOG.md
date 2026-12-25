@@ -6,6 +6,9 @@
 - `دسته بندی` values are now split on line breaks (`\n` / `\r\n`) in addition
   to `|`, `-`, `–`, `—`, `،`, and `,`, so the Product Database's new
   newline-separated category format standardizes correctly.
+- The `unusual category value` prefix warning is only emitted for
+  unstandardized values; valid standard categories without the `کیف ` prefix
+  (e.g. `کوله پشتی زنانه`, `مینی بگ زنانه`) no longer warn.
 
 ## 2026-12-24 — Refactor to offline WooCommerce import builder
 

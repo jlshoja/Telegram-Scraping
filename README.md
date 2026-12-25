@@ -100,7 +100,9 @@ You can also call the menu directly: `run.bat 1`, `run.bat 2`.
   through `category_aliases`, and
   matched against `standard_categories.xlsx`. Output parts are prefixed with
   `کیف زنانه>` and joined with ` | `. Unmatched parts are dropped and reported;
-  when no part matches, the category is cleared.
+  when no part matches, the category is cleared. The `unusual category value`
+  prefix warning only applies when standardization is off
+  (`--no-fix-categories`).
 - **Variations:** one variation per unique color is created using the English
   color slug from `color_mapping.xlsx` (or `colors.extra_slugs`), with stock
   parsed from values like `مشکی 2 | آبی 3`. Missing stock becomes `ناموجود`;
