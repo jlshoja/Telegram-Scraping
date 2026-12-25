@@ -146,6 +146,29 @@ def test_standard_category_without_کیف_prefix_does_not_warn(
     assert value(rows, "FA-1007", "categories") == "کیف زنانه>کوله پشتی زنانه"
 
 
+def test_category_not_in_standard_list_warns_and_clears(sample_project, capsys):
+    source = sample_project["source"]
+    wb = openpyxl.load_workbook(source)
+    ws = wb.active
+    ws.append([
+        "FA-1009", "دسته ناشناس", None, 500, None, "کیف عجیب",
+        None, None, None, "مشکی 1", None,
+    ])
+    wb.save(source)
+    wb.close()
+
+    settings = sample_project["settings"].with_overrides(require_images=False)
+    stats = build_import_sheet(settings, codes="FA-1009")
+    output = capsys.readouterr().out
+
+    assert "category not in standard_categories: کیف عجیب" in output
+    assert "category cleared, no standard match" in output
+    assert stats["category_unmatched"] == 1
+    assert stats["category_cleared"] == 1
+    rows = read_rows(settings.output)
+    assert value(rows, "FA-1009", "categories") is None
+
+
 def test_no_fix_categories_still_reports_unusual_prefix(sample_project, capsys):
     source = sample_project["source"]
     wb = openpyxl.load_workbook(source)
