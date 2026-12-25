@@ -1,18 +1,19 @@
 """Category standardization against ``standard_categories.xlsx``.
 
 A category cell may hold several parts separated by ``|``, ``-``, ``–``, ``—``,
-``،`` or ``,``; each part is stripped of the ``کیف`` prefix / ``زنانه`` suffix,
-run through the alias map, then matched against the standard subcategory
-keywords.
+``،``, ``,``, or line breaks (``\\n`` / ``\\r\\n``); each part is stripped of the
+``کیف`` prefix / ``زنانه`` suffix, run through the alias map, then matched
+against the standard subcategory keywords.
 
     "کیف دستی | کیف مجسلی"  ->  "کیف دستی زنانه | کیف مجلسی زنانه"
+    "کیف دستی\\nکیف دوشی"    ->  "کیف دستی زنانه | کیف دوشی زنانه"
 """
 
 import re
 
 import openpyxl
 
-CATEGORY_SEP = re.compile(r"[|\-–—،,]")
+CATEGORY_SEP = re.compile(r"[|\-–—،,\r\n]+")
 
 
 def strip_affixes(s):

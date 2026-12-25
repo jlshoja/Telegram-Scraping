@@ -42,6 +42,37 @@ def test_standardize_category_deduplicates_and_reports_unmatched():
     assert unmatched == ["کیف عجیب"]
 
 
+def test_standardize_category_splits_newline_and_mixed_separators():
+    mapping = {
+        "دستی": "کیف دستی زنانه",
+        "مجلسی": "کیف مجلسی زنانه",
+        "دوشی": "کیف دوشی زنانه",
+        "روزمره": "کیف روزمره زنانه",
+        "اداری": "کیف اداری زنانه",
+    }
+    result, unmatched = standardize_category(
+        "کیف دستی\r\nکیف مجسلی\n کیف دوشی | کیف روزمره ، کیف اداری",
+        mapping,
+        {"مجسلی": "مجلسی"},
+    )
+    assert result == (
+        "کیف دستی زنانه | کیف مجلسی زنانه | کیف دوشی زنانه | "
+        "کیف روزمره زنانه | کیف اداری زنانه"
+    )
+    assert unmatched == []
+
+
+def test_standardize_category_newline_only_with_extra_spaces():
+    mapping = {"روزمره": "کیف روزمره زنانه", "دوشی": "کیف دوشی زنانه"}
+    result, unmatched = standardize_category(
+        "کیف  روزمره \n کیف  دوشی ",
+        mapping,
+        {},
+    )
+    assert result == "کیف روزمره زنانه | کیف دوشی زنانه"
+    assert unmatched == []
+
+
 def test_standardize_category_returns_none_when_nothing_matches():
     result, unmatched = standardize_category("نامعتبر", {}, {})
     assert result is None

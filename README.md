@@ -95,8 +95,9 @@ You can also call the menu directly: `run.bat 1`, `run.bat 2`.
 - **Discounts:** `قیمت تخفیف خورده` is written as `sale_price` with
   `sale_tag` only when `0 < sale < regular_price`; otherwise it is ignored with
   a warning and the row is exported without a discount.
-- **Categories:** parts of `دسته بندی` are split on `|`, `-`, `–`, `—`, `،`, or
-  `,`, stripped of `کیف` / `زنانه`, normalized through `category_aliases`, and
+- **Categories:** parts of `دسته بندی` are split on `|`, `-`, `–`, `—`, `،`,
+  `,`, or line breaks (`\n` / `\r\n`), stripped of `کیف` / `زنانه`, normalized
+  through `category_aliases`, and
   matched against `standard_categories.xlsx`. Output parts are prefixed with
   `کیف زنانه>` and joined with ` | `. Unmatched parts are dropped and reported;
   when no part matches, the category is cleared.

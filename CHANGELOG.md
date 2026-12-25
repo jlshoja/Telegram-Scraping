@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-25 — Multi-format category cell parsing
+
+### Fixed
+- `دسته بندی` values are now split on line breaks (`\n` / `\r\n`) in addition
+  to `|`, `-`, `–`, `—`, `،`, and `,`, so the Product Database's new
+  newline-separated category format standardizes correctly.
+
 ## 2026-12-24 — Refactor to offline WooCommerce import builder
 
 ### Removed
