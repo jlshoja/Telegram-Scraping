@@ -32,6 +32,7 @@ config.Settings ─────────────────────�
 | `luxbaz_import_builder/categories.py` | Strip `کیف`/`زنانه` affixes, load standard categories, split/standardize category values, report unmatched parts. | Reads category workbook |
 | `luxbaz_import_builder/colors.py` | Parse `رنگ` values with optional stock, load the color map, resolve Persian colors to English, build accent-folded slugs and filename tokens (including Nescafé overrides), compute canonical color keys, match variation images against image record colors. | Reads color-map workbook |
 | `luxbaz_import_builder/images.py` | Parse the v3.0.0 output filename standard, build an `ImageCatalog` from `manifest.json` with site-ready folder-scan fallback, validate manifest outputs against disk, surface uncertain/unmatched/missing warnings, select main and ordered gallery images, load `color-report.xlsx` `missing` rows, build encoded image URLs. | Reads manifest, image filenames, color report |
+| `luxbaz_import_builder/report.py` | Format and print aligned ASCII tables for the build summary, images, categories, skipped rows, and warnings. Pure formatting helpers. | stdout |
 | `luxbaz_import_builder/woocommerce.py` | Orchestrate parsing, validation, category/color/attribute/image logic, parent/variation row generation, warnings/stats, workbook output, CLI argument handling. | Reads source workbook, writes output workbook |
 | `build_woocommerce.py` (root) | Thin compatibility CLI wrapper: `python build_woocommerce.py ...`. | None |
 | `run.bat` | Windows menu wrapper around the CLI with exit-code propagation. | None |
@@ -124,8 +125,8 @@ config.Settings ─────────────────────�
   triggers a noisy warning when absent.
 - Data issues (invalid discounts, unknown colors, unmatched categories,
   duplicates, missing stock, manifest uncertainty/unmatched colors, missing
-  manifest outputs, color-report missing rows) are collected and printed as
-  `WARNING:` lines plus a summary line.
+  manifest outputs, color-report missing rows) are collected and printed in a
+  `Warnings` table after the build summary tables.
 - `build_import_sheet()` returns a `collections.Counter` of stats, allowing
   tests to assert behavior without parsing stdout.
 

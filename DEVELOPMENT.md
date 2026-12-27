@@ -49,6 +49,7 @@ in `tests/conftest.py`. It covers:
   manifest uncertainty/mismatch warnings, `color-report.xlsx` `missing` loading
 - Settings loading, path resolution, URL date resolution, optional
   manifest/color-report fields
+- Plain-text build report table formatting and alignment
 - End-to-end builder behavior: required images, `--allow-no-images`, discount
   guard, duplicate/invalid/no-name handling, unknown colors, missing stock,
   category standardization, code filtering, manifest fallback scan, missing

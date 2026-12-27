@@ -237,7 +237,8 @@ def test_manifest_fallback_scan_still_builds_images(sample_project, capsys):
 
     assert stats["products"] == 1
     assert "manifest not found" in output
-    assert "image source: folder scan" in output
+    assert "folder scan" in output
+    assert "Build report" in output
     assert value(rows, "FA-1001", "images") == (
         "https://example.test/uploads/2026/12/FA-1001_Black_Main.webp"
     )

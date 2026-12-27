@@ -30,6 +30,9 @@
   obsolete `images.main_name_pattern` and `images.stopwords` settings.
 - CLI: added additive `--manifest` and `--color-report` overrides; preserved
   existing flags and the 39-column output layout.
+- Build output now prints aligned ASCII tables (`Build report`, `Images`,
+  `Categories`, `Skipped rows`, and `Warnings`) via the new
+  `luxbaz_import_builder/report.py` helper instead of mixed summary lines.
 
 ### Removed
 - Old filename heuristics: `find_product_images`, `is_main_filename`,
@@ -45,7 +48,8 @@
 - Updated and expanded the offline pytest suite for the filename parser,
   manifest-first catalog and scan fallback, gallery ordering, canonical color
   matching, Nescafé overrides, missing-report warnings, settings fields,
-  exported-only stats, and end-to-end builder behavior (44 tests).
+  exported-only stats, table report formatting, and end-to-end builder
+  behavior (45 tests).
 
 ## 2026-12-25 — Multi-format category cell parsing
 

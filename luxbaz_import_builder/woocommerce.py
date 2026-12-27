@@ -29,6 +29,7 @@ from .colors import (
 )
 from .config import DEFAULT_SETTINGS_FILE, Settings
 from .images import ImageCatalog, image_url, load_missing_report
+from .report import print_table
 from .text import color_key, normalize
 
 
@@ -420,62 +421,90 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
     settings.output.parent.mkdir(parents=True, exist_ok=True)
     wb.save(settings.output)
 
-    print(
-        f"saved {settings.output}: {stats['products']} products, "
-        f"{stats['variations']} variations "
-        f"({stats['discounted']} with a discount price)"
-    )
-    if require_images:
-        print(
-            f"images: {stats['products_with_images']} products with folders, "
-            f"{stats['featured_images']} featured; variations: "
-            f"{stats['variation_images_color']} color-matched, "
-            f"{stats['variation_images_fallback']} fallback"
-        )
-    else:
-        print(
-            f"images: {stats['products_with_images']} products with folders, "
-            f"{stats['products_without_images']} exported WITHOUT images, "
-            f"{stats['featured_images']} featured; variations: "
-            f"{stats['variation_images_color']} color-matched, "
-            f"{stats['variation_images_fallback']} fallback"
-        )
-        print("mode: --allow-no-images (image columns left empty when missing)")
-    print(f"image url base: {settings.image_url_base}")
-    if catalog.using_manifest:
-        print(f"image source: manifest {settings.manifest}")
-    else:
-        print(f"image source: folder scan {settings.images_dir}")
-    if stats["missing_image_reports"]:
-        print(
-            f"missing image report entries applied: "
-            f"{stats['missing_image_reports']}"
-        )
-    if std_map:
-        print(
-            f"categories: {stats['category_fixed']} standardized against "
-            f"{std_path.name}, {stats['category_cleared']} cleared, "
-            f"{stats['category_unmatched']} with unmatched parts"
-        )
-    print(
-        f"skipped: no_code={stats['no_code']} invalid={stats['invalid']} "
-        f"no_name={stats['no_name']} no_price={stats['no_price']} "
-        f"no_images={stats['no_images']} "
-        f"duplicate={stats['duplicate']} unknown_slug={stats['unknown_slug']}"
-    )
     if stats["products"] == 0:
-        print(
-            "WARNING: the sheet has no product rows (header only). "
+        warnings.append(
+            "the sheet has no product rows (header only). "
             "Check name/price columns and run with --allow-no-images "
             "if the pictures are not downloaded yet."
         )
     if missing_colors:
-        print(
-            f"WARNING: colors missing from {settings.color_map}: "
+        warnings.append(
+            f"colors missing from {settings.color_map}: "
             + ", ".join(sorted(missing_colors))
         )
-    for warning in warnings:
-        print("WARNING:", warning)
+
+    print()
+    print(f"Saved workbook: {settings.output}")
+    print_table(
+        "Build report",
+        ["Metric", "Value"],
+        [
+            ["Products", stats["products"]],
+            ["Variations", stats["variations"]],
+            ["Discounted products", stats["discounted"]],
+            ["Products with images", stats["products_with_images"]],
+            ["Products without images", stats["products_without_images"]],
+            ["Featured images", stats["featured_images"]],
+            ["Variations color-matched", stats["variation_images_color"]],
+            ["Variations fallback", stats["variation_images_fallback"]],
+        ],
+        aligns=["left", "right"],
+    )
+    image_source = (
+        f"manifest: {settings.manifest}"
+        if catalog.using_manifest
+        else f"folder scan: {settings.images_dir}"
+    )
+    print_table(
+        "Images",
+        ["Item", "Value"],
+        [
+            [
+                "Mode",
+                "images required"
+                if require_images
+                else "--allow-no-images (image columns left empty when missing)",
+            ],
+            ["Image catalog", image_source],
+            ["Image URL base", settings.image_url_base],
+            ["Missing image report entries", stats["missing_image_reports"]],
+        ],
+    )
+    print_table(
+        "Categories",
+        ["Item", "Value"],
+        [
+            ["Standard category list", std_path.name if std_map else "not used"],
+            ["Standardized", stats["category_fixed"]],
+            ["Cleared", stats["category_cleared"]],
+            ["With unmatched parts", stats["category_unmatched"]],
+        ],
+        aligns=["left", "right"],
+    )
+    print_table(
+        "Skipped rows",
+        ["Reason", "Count"],
+        [
+            ["No code", stats["no_code"]],
+            ["Invalid code", stats["invalid"]],
+            ["No name", stats["no_name"]],
+            ["No price", stats["no_price"]],
+            ["No images", stats["no_images"]],
+            ["Duplicate code", stats["duplicate"]],
+            ["Unknown color", stats["unknown_slug"]],
+        ],
+        aligns=["left", "right"],
+    )
+    if warnings:
+        print_table(
+            f"Warnings ({len(warnings)})",
+            ["#", "Message"],
+            [[index, warning] for index, warning in enumerate(warnings, 1)],
+            aligns=["right", "left"],
+        )
+    else:
+        print()
+        print("Warnings: none")
 
     return stats
 

@@ -26,6 +26,8 @@ workbook, the standard category list, and the Image Processing v3.0.0 output
   (unless `--allow-no-images` is used).
 - Settings-driven — edit `settings.json` instead of code for paths, headers,
   labels, formats, and aliases.
+- Prints a clean aligned table report for build totals, image catalog,
+  categories, skipped rows, and warnings.
 - Covered by an offline pytest suite.
 
 ## Requirements
@@ -160,6 +162,7 @@ luxbaz_import_builder/
   categories.py                # Category standardization
   colors.py                    # Color parsing, lookup, canonical keys, matching
   images.py                    # Manifest-first image catalog, filename parser, report loader
+  report.py                    # Plain-text aligned table formatter
   woocommerce.py               # Import sheet builder + CLI
 tests/                         # Offline pytest suite
 ```
