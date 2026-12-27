@@ -194,13 +194,14 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
             )
             stats["bad_discount"] += 1
             sale = None
-        if sale is not None:
-            stats["discounted"] += 1
+        discounted = sale is not None
         tag = settings.sale_tag if sale is not None else None
 
         cats = cell(row, header_index, src_cols["category"])
         categories = None
         standardized = False
+        category_stats = collections.Counter()
+        category_warnings = []
         if cats not in (None, ""):
             if std_map:
                 cats, unmatched = standardize_category(
@@ -208,19 +209,19 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
                 )
                 standardized = cats is not None
                 if unmatched:
-                    warnings.append(
+                    category_warnings.append(
                         f"row {excel_row}: {code} category not in "
                         f"standard_categories: {', '.join(unmatched)}"
                     )
-                    stats["category_unmatched"] += 1
+                    category_stats["category_unmatched"] += 1
                 if cats is None:
-                    warnings.append(
+                    category_warnings.append(
                         f"row {excel_row}: {code} category cleared, "
                         f"no standard match"
                     )
-                    stats["category_cleared"] += 1
+                    category_stats["category_cleared"] += 1
                 else:
-                    stats["category_fixed"] += 1
+                    category_stats["category_fixed"] += 1
             if cats:
                 parts = [p.strip() for p in str(cats).split("|") if p.strip()]
                 if not standardized:
@@ -278,6 +279,12 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
             stats["products_without_images"] += 1
         else:
             stats["products_with_images"] += 1
+
+        # Count discount/category stats only for products that are exported.
+        if discounted:
+            stats["discounted"] += 1
+        stats.update(category_stats)
+        warnings.extend(category_warnings)
 
         def new_row():
             return [None] * len(out_headers)

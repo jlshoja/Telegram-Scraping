@@ -29,6 +29,8 @@ def test_build_requires_images_by_default(sample_project):
     assert stats["products"] == 1
     assert stats["variations"] == 2
     assert stats["no_images"] == 4
+    assert stats["discounted"] == 1
+    assert stats["category_fixed"] == 1
 
     assert value(rows, "FA-1001", "post_title") == "کیف تست کد FA-1001"
     assert value(rows, "FA-1001", "regular_price") == 1000
@@ -86,6 +88,8 @@ def test_allow_no_images_exports_and_validates_rows(sample_project):
     assert stats["no_name"] == 1
     assert stats["unknown_slug"] == 1
     assert stats["missing_image_reports"] == 1
+    assert stats["discounted"] == 1
+    assert stats["category_fixed"] == 5
 
     # Invalid discount is ignored (no sale price/tag).
     assert value(rows, "FA-1002", "regular_price") == 500
@@ -195,6 +199,32 @@ def test_no_fix_categories_keeps_raw_category_value(sample_project):
     build_import_sheet(settings, codes="FA-1002", no_fix_categories=True)
     rows = read_rows(settings.output)
     assert value(rows, "FA-1002", "categories") == "کیف زنانه>کیف دوشی"
+
+
+def test_summary_stats_ignore_products_skipped_for_missing_images(
+    sample_project,
+):
+    source = sample_project["source"]
+    wb = openpyxl.load_workbook(source)
+    ws = wb.active
+    ws.append([
+        "FA-1010", "بدون عکس با تخفیف", None, 1000, 800, "کیف عجیب",
+        None, None, None, "مشکی 1", None,
+    ])
+    wb.save(source)
+    wb.close()
+
+    settings = sample_project["settings"]
+    stats = build_import_sheet(settings, codes="FA-1010")
+    rows = read_rows(settings.output)
+
+    assert len(rows) == 1  # header only, product skipped for no images
+    assert stats["products"] == 0
+    assert stats["no_images"] == 1
+    assert stats["discounted"] == 0
+    assert stats["category_fixed"] == 0
+    assert stats["category_unmatched"] == 0
+    assert stats["category_cleared"] == 0
 
 
 def test_manifest_fallback_scan_still_builds_images(sample_project, capsys):
