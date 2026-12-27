@@ -1,11 +1,22 @@
 """Color parsing, color-map lookups, and image-to-color matching."""
 
 import re
+import unicodedata
 from pathlib import Path
 
 import openpyxl
 
 from .text import color_key, normalize
+
+# Filenames use a compact token for these two mapping display names.
+FILENAME_COLOR_OVERRIDES = {
+    "Café au Lait (Nescafé)": "Nescafe",
+    "Dark Café au Lait (Nescafé)": "Dark_Nescafe",
+}
+_FILENAME_TOKEN_DISPLAY = {
+    token.casefold(): display
+    for display, token in FILENAME_COLOR_OVERRIDES.items()
+}
 
 
 def parse_colors(value):
@@ -83,69 +94,193 @@ def lookup_color(mapping, name, aliases=None):
 
 
 def slugify(value):
-    s = str(value or "").lower().replace("\u200c", " ")
+    """Lowercase ASCII slug (accents folded, e.g. café -> cafe)."""
+    s = unicodedata.normalize("NFKD", str(value or ""))
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = s.lower().replace("\u200c", " ").replace("&", " and ")
     return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
 
 
-def detect_filename_color(mapping, stem):
-    """Detect a color in a filename (Persian keys or English values).
+def filename_color_token(english):
+    """Mapping English display name -> filename color token."""
+    name = str(english or "").strip()
+    if name in FILENAME_COLOR_OVERRIDES:
+        return FILENAME_COLOR_OVERRIDES[name]
+    return re.sub(r"\s+", "_", name)
 
-    The earliest color in the name wins, so ``"black-leather-on-white"`` is black.
-    """
-    text = color_key(stem)
-    slug = slugify(stem)
-    matches = []
 
-    for key, english in mapping.items():
-        if not key or not english:
-            continue
-        index = text.find(key)
-        if index >= 0:
-            matches.append((index, -len(key), english))
+def display_color_from_token(token):
+    """Filename color token -> display name (with special Nescafe overrides)."""
+    raw = str(token or "").strip()
+    if not raw:
+        return ""
+    display = _FILENAME_TOKEN_DISPLAY.get(raw.casefold())
+    if display:
+        return display
+    return raw.replace("_", " ")
 
-    seen_values = set()
-    for english in mapping.values():
-        if not english:
-            continue
-        value_slug = slugify(english)
-        if not value_slug or value_slug in seen_values:
-            continue
-        seen_values.add(value_slug)
-        match = re.search(rf"(^|-){re.escape(value_slug)}(?=$|-|\d)", slug)
-        if match:
-            matches.append((match.start(), -len(value_slug), english))
 
-    if matches:
-        return min(matches, key=lambda item: (item[0], item[1]))[2]
+# Canonical color families mirror the Image Processing project's
+# settings.json (color_families) so filename display names and auto-detected
+# canonical color names compare consistently.
+_COLOR_PRIMARY = frozenset(
+    {
+        "black", "white", "gray", "grey", "brown", "cream", "beige", "coffee",
+        "honey", "caramel", "camel", "tan", "khaki", "sand", "red", "burgundy",
+        "wine", "maroon", "pink", "rose", "coral", "orange", "fuchsia",
+        "purple", "violet", "lilac", "blue", "navy", "teal", "turquoise",
+        "green", "olive", "jade", "emerald", "sage", "pistachio", "yellow",
+        "mustard", "gold", "copper", "silver", "ivory", "sky", "mocha",
+        "walnut", "chocolate", "charcoal",
+    }
+)
+_COLOR_MODIFIERS = frozenset({"light", "dark", "dusty", "stone", "burnt"})
+_COLOR_SYNONYMS = {
+    "navy-blue": "navy",
+    "off-white": "white",
+    "grey": "gray",
+    "sky-blue": "sky",
+    "crimson": "red",
+    "leopard-print": "black",
+    "snake-skin": "black",
+    "vizon": "brown",
+    "mink": "brown",
+    "magenta": "pink",
+    "cafe-au-lait-nescafe": "cafe-au-lait",
+    "cafe-au-lait": "cafe-au-lait",
+    "nescafe": "cafe-au-lait",
+    "dark-nescafe": "dark-cafe-au-lait",
+    "dark-cafe-au-lait-nescafe": "dark-cafe-au-lait",
+    "dark-cafe-au-lait": "dark-cafe-au-lait",
+}
+
+
+def canonical_color_key(value):
+    """Reduce a color name to its canonical family key (accent/space safe)."""
+    slug = slugify(value)
+    if not slug:
+        return ""
+    if slug in _COLOR_SYNONYMS and not set(_COLOR_SYNONYMS[slug].split("-")) & _COLOR_PRIMARY:
+        return _COLOR_SYNONYMS[slug]
+    text = _COLOR_SYNONYMS.get(slug, slug)
+    tokens = [_COLOR_SYNONYMS.get(t, t) for t in text.split("-") if t]
+    index = next(
+        (i for i, token in enumerate(tokens) if token in _COLOR_PRIMARY),
+        None,
+    )
+    if index is None:
+        return "-".join(tokens)
+    prefix = []
+    for token in reversed(tokens[:index]):
+        if token in _COLOR_MODIFIERS:
+            prefix.insert(0, token)
+        else:
+            break
+    return "-".join(prefix + [tokens[index]])
+
+
+def _direct_color_slugs(value):
+    """Exact slug variants for a color display name or filename token."""
+    raw = str(value or "").strip()
+    slugs = set()
+    if not raw:
+        return slugs
+    slug = slugify(raw)
+    if slug:
+        slugs.add(slug)
+    token = FILENAME_COLOR_OVERRIDES.get(raw)
+    if token:
+        token_slug = slugify(token)
+        if token_slug:
+            slugs.add(token_slug)
+    display = _FILENAME_TOKEN_DISPLAY.get(raw.casefold())
+    if display:
+        display_slug = slugify(display)
+        if display_slug:
+            slugs.add(display_slug)
+        display_token = FILENAME_COLOR_OVERRIDES.get(display)
+        if display_token:
+            token_slug = slugify(display_token)
+            if token_slug:
+                slugs.add(token_slug)
+    return slugs
+
+
+def _canonical_color_keys(value):
+    raw = str(value or "").strip()
+    keys = set()
+    if not raw:
+        return keys
+    canonical = canonical_color_key(raw)
+    if canonical:
+        keys.add(canonical)
+    display = _FILENAME_TOKEN_DISPLAY.get(raw.casefold())
+    if display:
+        canonical_display = canonical_color_key(display)
+        if canonical_display:
+            keys.add(canonical_display)
+    return keys
+
+
+def color_match_keys(value):
+    """All comparison keys for a color name/token (direct + canonical)."""
+    return _direct_color_slugs(value) | _canonical_color_keys(value)
+
+
+def color_match_score(record_color, wanted_color):
+    """Return 0 for an exact/direct match, 1 for a canonical match, else None."""
+    record_direct = _direct_color_slugs(record_color)
+    wanted_direct = _direct_color_slugs(wanted_color)
+    if not record_direct or not wanted_direct:
+        return None
+    if record_direct & wanted_direct:
+        return 0
+    record_canonical = _canonical_color_keys(record_color)
+    wanted_canonical = _canonical_color_keys(wanted_color)
+    if (record_canonical & wanted_direct) or (wanted_canonical & record_direct):
+        return 1
     return None
 
 
-def image_keywords(mapping, color, aliases=None, stopwords=frozenset()):
+def match_variation_image(mapping, color, images, aliases=None):
+    """Return ``(image_record, matched_by_color)`` for a variation color.
+
+    ``images`` is an ordered sequence of image records (gallery first, main
+    last).  Direct color matches win over canonical-family matches; when no
+    color matches, the first candidate is used as a fallback.
+    """
+    images = list(images)
+    if not images:
+        return None, False
+
     english = lookup_color(mapping, color, aliases)
-    if not english:
-        return []
-    words = re.split(r"[^a-z0-9]+", english.lower())
-    return [
-        word for word in words
-        if len(word) >= 3 and not word.isdigit() and word not in stopwords
-    ]
+    if english:
+        best = None
+        best_score = None
+        for record in images:
+            score = color_match_score(getattr(record, "color", ""), english)
+            if score is None:
+                continue
+            if best_score is None or score < best_score:
+                best = record
+                best_score = score
+                if score == 0:
+                    break
+        if best is not None:
+            return best, True
+    return images[0], False
 
 
-def match_color_image(mapping, color, gallery, main=None, aliases=None,
-                      stopwords=frozenset()):
-    """Return ``(image, matched_by_color)``. First color-matching gallery image wins."""
-    wanted = slugify(lookup_color(mapping, color, aliases) or "")
-    if wanted:
-        for path in gallery:
-            found = detect_filename_color(mapping, path.stem)
-            if found and slugify(found) == wanted:
-                return path, True
-
-    keywords = image_keywords(mapping, color, aliases, stopwords)
-    if keywords:
-        for path in gallery:
-            if any(word in path.stem.lower() for word in keywords):
-                return path, True
-    if gallery:
-        return gallery[0], False
-    return main, False
+__all__ = [
+    "FILENAME_COLOR_OVERRIDES",
+    "canonical_color_key",
+    "color_match_keys",
+    "color_match_score",
+    "display_color_from_token",
+    "filename_color_token",
+    "load_color_map",
+    "lookup_color",
+    "match_variation_image",
+    "parse_colors",
+    "slugify",
+]

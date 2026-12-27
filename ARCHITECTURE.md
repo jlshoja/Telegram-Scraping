@@ -14,7 +14,8 @@ config.Settings ─────────────────────�
      │                                                        │
      ├──► categories.load_standard_categories ──┐             │
      ├──► colors.load_color_map ────────────────┤             │
-     ├──► images.find_product_images ───────────┤             │
+     ├──► images.ImageCatalog ──────────────────┤             │
+     ├──► images.load_missing_report ───────────┤             │
      │                                          ▼             │
      └──► woocommerce.build_import_sheet ◄── source workbook  │
                     │                                         │
@@ -29,8 +30,8 @@ config.Settings ─────────────────────�
 | `luxbaz_import_builder/config.py` | Load `settings.json`, validate required keys, resolve relative paths from the project root, resolve image URL date placeholders, expose an immutable `Settings` dataclass. | Reads JSON |
 | `luxbaz_import_builder/text.py` | Normalize Persian/Arabic digits and letters; build lookup keys for colors. Pure functions. | None |
 | `luxbaz_import_builder/categories.py` | Strip `کیف`/`زنانه` affixes, load standard categories, split/standardize category values, report unmatched parts. | Reads category workbook |
-| `luxbaz_import_builder/colors.py` | Parse `رنگ` values with optional stock, load the color map, resolve Persian colors to English, slugify, detect colors in filenames, match variation images. | Reads color-map workbook |
-| `luxbaz_import_builder/images.py` | Find local `<CODE>/` folders, select main image by regex, sort gallery naturally, build encoded image URLs. | Reads image filenames |
+| `luxbaz_import_builder/colors.py` | Parse `رنگ` values with optional stock, load the color map, resolve Persian colors to English, build accent-folded slugs and filename tokens (including Nescafé overrides), compute canonical color keys, match variation images against image record colors. | Reads color-map workbook |
+| `luxbaz_import_builder/images.py` | Parse the v3.0.0 output filename standard, build an `ImageCatalog` from `manifest.json` with site-ready folder-scan fallback, validate manifest outputs against disk, surface uncertain/unmatched/missing warnings, select main and ordered gallery images, load `color-report.xlsx` `missing` rows, build encoded image URLs. | Reads manifest, image filenames, color report |
 | `luxbaz_import_builder/woocommerce.py` | Orchestrate parsing, validation, category/color/attribute/image logic, parent/variation row generation, warnings/stats, workbook output, CLI argument handling. | Reads source workbook, writes output workbook |
 | `build_woocommerce.py` (root) | Thin compatibility CLI wrapper: `python build_woocommerce.py ...`. | None |
 | `run.bat` | Windows menu wrapper around the CLI with exit-code propagation. | None |
@@ -41,7 +42,9 @@ config.Settings ─────────────────────�
 2. `Settings.from_file()` loads `settings.json` and resolves project-relative
    paths to absolute `Path` values; CLI overrides build a new immutable
    `Settings` via `with_overrides()`.
-3. Color map and standard categories are loaded fresh for each run.
+3. Color map and standard categories are loaded fresh for each run. One
+   `ImageCatalog` is created from `files.manifest` + `files.images_dir`, and the
+   optional `files.color_report` `missing` sheet is loaded once.
 4. The source workbook is opened read-only and rows are read once into memory;
    headers are resolved by exact Persian name (not fixed column numbers).
 5. For each row: code validation → duplicate check → name, price, discount →
@@ -64,22 +67,46 @@ config.Settings ─────────────────────�
   by the builder; there is no second copy in a filler script.
 - **External shared data:** product database, color map, standard categories,
   and processed product images remain in sibling folders. `settings.json`
-  defaults were updated to the current image output directory
-  (`../Image Processing/data/output/site-ready`).
+  points to the Image Processing v3.0.0 output
+  (`../Image Processing/data/output/site-ready`) plus its reports
+  (`manifest.json` and `color-report.xlsx`). Nothing under
+  `Image Processing/data/` is modified by this project.
+- **Manifest-first, scan fallback:** the manifest is authoritative for product
+  code, color, view, featured flag, and output path; entries whose file is
+  missing on disk are excluded with a warning. If the manifest is absent,
+  invalid, or lacks a product, the catalog scans the product's site-ready folder
+  and parses `<ProductCode>_<Color>[_<View>][_NN].webp`. The product code comes
+  from the manifest/folder so codes with underscores stay intact, only known
+  view tokens are treated as views, and trailing `_NN` is a duplicate counter.
+- **Deterministic image selection:** main image is `featured == true` or
+  `view == Main`; otherwise the first image in gallery order. Gallery order is
+  view rank (`Gallery_01`, `Front`, `Side`, `Back`, `Top`, `Top_01`, `Top_02`,
+  unlabeled) then natural filename order.
+- **Color matching without blind token lowercasing:** variation colors resolve
+  Persian → English via `color_mapping.xlsx`, then compare direct slugs first
+  and canonical color families second (e.g. `Pistachio_Green`/`Pistachio Green`
+  ↔ `pistachio`, `Navy_Blue` ↔ `navy`, `Mocha` ↔ `mocha`). `Café au Lait
+  (Nescafé)` and `Dark Café au Lait (Nescafé)` use the filename tokens
+  `Nescafe` and `Dark_Nescafe`. Candidate order is gallery first, then main.
+- **Missing report surfacing:** `color-report.xlsx` `missing` rows (unrecognized
+  Persian labels / failed conversions) become per-code warnings and increment
+  `missing_image_reports`; the builder never assumes a missing image exists.
 - **Preserved CLI contract:** `python build_woocommerce.py` and its existing
   flags (`--settings`, `--codes`, `--src`, `--out`, `--color-map`,
-  `--images-dir`, `--image-base`, `--allow-no-images`,
-  `--no-fix-categories`) remain supported.
+  `--images-dir`, `--manifest`, `--color-report`, `--image-base`,
+  `--allow-no-images`, `--no-fix-categories`) remain supported. `--manifest` and
+  `--color-report` are additive overrides for the new settings file paths.
 - **Reserved output columns:** 13 of the 39 headers in `output_headers` are
   reserved/always empty placeholders (for example closure style, pockets,
   outer material). They are preserved to keep WooCommerce import compatibility.
 
 ## Settings Contract
 
-- `files`: input/output paths, optional sheet names.
+- `files`: input/output paths, optional sheet names, optional `manifest` and
+  `color_report` paths (missing/empty values disable them; images then fall
+  back to scanning).
 - `color_map`: sheet, Persian/English column numbers, first data row.
-- `images`: URL base template/date, supported extensions, main-image regex,
-  stopwords.
+- `images`: URL base template/date, supported extensions.
 - `colors`: Persian→Persian aliases and extra Persian→slug overrides.
 - `category_aliases`: keyword spelling fixes.
 - `source_columns` / `optional_source_columns`: logical input fields mapped to
@@ -96,8 +123,9 @@ config.Settings ─────────────────────�
 - Missing optional columns are treated as empty; optional `alt_name` no longer
   triggers a noisy warning when absent.
 - Data issues (invalid discounts, unknown colors, unmatched categories,
-  duplicates, missing stock) are collected and printed as `WARNING:` lines plus
-  a summary line.
+  duplicates, missing stock, manifest uncertainty/unmatched colors, missing
+  manifest outputs, color-report missing rows) are collected and printed as
+  `WARNING:` lines plus a summary line.
 - `build_import_sheet()` returns a `collections.Counter` of stats, allowing
   tests to assert behavior without parsing stdout.
 

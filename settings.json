@@ -5,7 +5,9 @@
     "output": "woocommerce_import.xlsx",
     "color_map": "../Common Data/color_mapping.xlsx",
     "standard_categories": "../Common Data/standard_categories.xlsx",
-    "images_dir": "../Image Processing/data/output/site-ready"
+    "images_dir": "../Image Processing/data/output/site-ready",
+    "manifest": "../Image Processing/data/reports/manifest.json",
+    "color_report": "../Image Processing/data/reports/color-report.xlsx"
   },
   "color_map": {
     "sheet": null,
@@ -16,13 +18,7 @@
   "images": {
     "url_base": "https://luxbaz.com/wp-content/uploads/{year}/{month}/",
     "url_base_date": null,
-    "extensions": [".webp", ".jpg", ".jpeg", ".png", ".gif", ".avif"],
-    "main_name_pattern": "(^main([-_\\s]|$))|([-_\\s]main([-_\\s]|$))",
-    "stopwords": [
-      "the", "and", "with", "for", "light", "dark", "plain", "fabric",
-      "stone", "charcoal", "design", "pattern", "hot", "stamped", "small",
-      "large", "logo", "print", "shrink"
-    ]
+    "extensions": [".webp", ".jpg", ".jpeg", ".png", ".gif", ".avif"]
   },
   "colors": {
     "aliases": {

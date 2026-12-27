@@ -50,6 +50,8 @@ class Settings:
     output: Path
     color_map: Path
     images_dir: Path
+    manifest: Path | None
+    color_report: Path | None
     standard_categories: Path | None
     category_aliases: dict[str, str]
 
@@ -60,8 +62,6 @@ class Settings:
 
     image_url_base: str
     image_extensions: frozenset[str]
-    image_main_pattern: re.Pattern[str]
-    image_stopwords: frozenset[str]
 
     color_aliases: dict[str, str]
     extra_color_slugs: dict[str, str]
@@ -105,6 +105,8 @@ class Settings:
         base_dir = Path(base_dir)
         files = cfg["files"]
         standard_raw = files.get("standard_categories") or ""
+        manifest_raw = files.get("manifest") or ""
+        color_report_raw = files.get("color_report") or ""
 
         color_map_cfg = cfg["color_map"]
         images_cfg = cfg["images"]
@@ -119,6 +121,10 @@ class Settings:
             output=project_path(files["output"], base_dir),
             color_map=project_path(files["color_map"], base_dir),
             images_dir=project_path(files["images_dir"], base_dir),
+            manifest=project_path(manifest_raw, base_dir) if manifest_raw else None,
+            color_report=(
+                project_path(color_report_raw, base_dir) if color_report_raw else None
+            ),
             standard_categories=(
                 project_path(standard_raw, base_dir) if standard_raw else None
             ),
@@ -132,12 +138,6 @@ class Settings:
             ),
             image_extensions=frozenset(
                 str(ext).lower() for ext in images_cfg["extensions"]
-            ),
-            image_main_pattern=re.compile(
-                images_cfg["main_name_pattern"], re.IGNORECASE
-            ),
-            image_stopwords=frozenset(
-                str(word).lower() for word in images_cfg["stopwords"]
             ),
             color_aliases={
                 color_key(k): v for k, v in colors_cfg["aliases"].items()

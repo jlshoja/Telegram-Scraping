@@ -93,8 +93,51 @@ def create_sample_project(tmp_path):
     images_dir = tmp_path / "images"
     product_images = images_dir / "FA-1001"
     product_images.mkdir(parents=True)
-    for name in ("FA-1001-main.webp", "FA-1001-black.webp", "FA-1001-blue.webp"):
+    for name in (
+        "FA-1001_Black_Main.webp",
+        "FA-1001_Black_Side.webp",
+        "FA-1001_Blue_Front.webp",
+        "FA-1001_Blue.webp",
+    ):
         (product_images / name).write_bytes(b"test")
+
+    reports_dir = tmp_path / "reports"
+    reports_dir.mkdir()
+    manifest = reports_dir / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                f"FA-1001/{name}": {
+                    "output": f"FA-1001/{name}",
+                    "code": "FA-1001",
+                    "color": color,
+                    "view": view,
+                    "featured": featured,
+                    "matched": True,
+                    "uncertain": False,
+                }
+                for name, color, view, featured in (
+                    ("FA-1001_Black_Main.webp", "Black", "Main", True),
+                    ("FA-1001_Black_Side.webp", "Black", "Side", False),
+                    ("FA-1001_Blue_Front.webp", "Blue", "Front", False),
+                    ("FA-1001_Blue.webp", "Blue", "", False),
+                )
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    color_report = reports_dir / "color-report.xlsx"
+    wb = openpyxl.Workbook()
+    detected = wb.active
+    detected.title = "detected"
+    detected.append(["product code", "color", "source", "value"])
+    missing = wb.create_sheet("missing")
+    missing.append(["product code", "color", "problem"])
+    missing.append(["FA-1004", "مشکی", "conversion failed"])
+    wb.save(color_report)
+    wb.close()
 
     base_cfg = json.loads((REPO_ROOT / "settings.json").read_text(encoding="utf-8"))
     base_cfg["files"].update(
@@ -105,6 +148,8 @@ def create_sample_project(tmp_path):
             "color_map": str(color_map),
             "standard_categories": str(standard_categories),
             "images_dir": str(images_dir),
+            "manifest": str(manifest),
+            "color_report": str(color_report),
         }
     )
     base_cfg["images"]["url_base"] = "https://example.test/uploads/{year}/{month}/"
@@ -123,6 +168,9 @@ def create_sample_project(tmp_path):
         "color_map": color_map,
         "standard_categories": standard_categories,
         "images_dir": images_dir,
+        "manifest": manifest,
+        "color_report": color_report,
+        "reports_dir": reports_dir,
         "output": tmp_path / "out.xlsx",
     }
 

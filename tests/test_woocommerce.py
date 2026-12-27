@@ -44,28 +44,30 @@ def test_build_requires_images_by_default(sample_project):
     assert value(rows, "FA-1001", "attribute:dimention") == "20*25"
     assert value(rows, "FA-1001", "attribute:strap") == "بند بلند"
     assert value(rows, "FA-1001", "images") == (
-        "https://example.test/uploads/2026/12/FA-1001-main.webp"
+        "https://example.test/uploads/2026/12/FA-1001_Black_Main.webp"
     )
     assert value(rows, "FA-1001", "gallery_images") == (
-        "https://example.test/uploads/2026/12/FA-1001-black.webp|"
-        "https://example.test/uploads/2026/12/FA-1001-blue.webp"
+        "https://example.test/uploads/2026/12/FA-1001_Blue_Front.webp|"
+        "https://example.test/uploads/2026/12/FA-1001_Black_Side.webp|"
+        "https://example.test/uploads/2026/12/FA-1001_Blue.webp"
     )
     assert value(rows, "FA-1001", "image_filename") == (
-        "FA-1001-main.webp|FA-1001-black.webp|FA-1001-blue.webp"
+        "FA-1001_Black_Main.webp|FA-1001_Blue_Front.webp|"
+        "FA-1001_Black_Side.webp|FA-1001_Blue.webp"
     )
 
     assert value(rows, "FA-1001-black", "post_type") == "product_variation"
     assert value(rows, "FA-1001-black", "parent_sku") == "FA-1001"
     assert value(rows, "FA-1001-black", "stock_quantity") == 2
     assert value(rows, "FA-1001-black", "images") == (
-        "https://example.test/uploads/2026/12/FA-1001-black.webp"
+        "https://example.test/uploads/2026/12/FA-1001_Black_Side.webp"
     )
     assert value(rows, "FA-1001-black", "image_titles") == (
         "کیف تست کد FA-1001 - مشکی"
     )
     assert value(rows, "FA-1001-blue", "stock_quantity") == 3
     assert value(rows, "FA-1001-blue", "images") == (
-        "https://example.test/uploads/2026/12/FA-1001-blue.webp"
+        "https://example.test/uploads/2026/12/FA-1001_Blue_Front.webp"
     )
 
 
@@ -83,6 +85,7 @@ def test_allow_no_images_exports_and_validates_rows(sample_project):
     assert stats["no_code"] == 1
     assert stats["no_name"] == 1
     assert stats["unknown_slug"] == 1
+    assert stats["missing_image_reports"] == 1
 
     # Invalid discount is ignored (no sale price/tag).
     assert value(rows, "FA-1002", "regular_price") == 500
@@ -194,6 +197,36 @@ def test_no_fix_categories_keeps_raw_category_value(sample_project):
     assert value(rows, "FA-1002", "categories") == "کیف زنانه>کیف دوشی"
 
 
+def test_manifest_fallback_scan_still_builds_images(sample_project, capsys):
+    settings = sample_project["settings"].with_overrides(
+        manifest=sample_project["tmp_path"] / "missing-manifest.json"
+    )
+    stats = build_import_sheet(settings, codes="FA-1001")
+    output = capsys.readouterr().out
+    rows = read_rows(settings.output)
+
+    assert stats["products"] == 1
+    assert "manifest not found" in output
+    assert "image source: folder scan" in output
+    assert value(rows, "FA-1001", "images") == (
+        "https://example.test/uploads/2026/12/FA-1001_Black_Main.webp"
+    )
+    assert value(rows, "FA-1001", "gallery_images") == (
+        "https://example.test/uploads/2026/12/FA-1001_Blue_Front.webp|"
+        "https://example.test/uploads/2026/12/FA-1001_Black_Side.webp|"
+        "https://example.test/uploads/2026/12/FA-1001_Blue.webp"
+    )
+
+
+def test_missing_image_report_is_surfaced_for_product(sample_project, capsys):
+    settings = sample_project["settings"].with_overrides(require_images=False)
+    stats = build_import_sheet(settings, codes="FA-1004")
+    output = capsys.readouterr().out
+
+    assert stats["missing_image_reports"] == 1
+    assert "FA-1004 missing image for مشکی: conversion failed" in output
+
+
 def test_cli_entrypoint_with_temp_settings(sample_project):
     settings_path = sample_project["settings_path"]
     out_path = sample_project["tmp_path"] / "cli_out.xlsx"
@@ -227,6 +260,10 @@ def test_cli_can_override_source_and_color_map(sample_project):
             str(sample_project["color_map"]),
             "--images-dir",
             str(sample_project["images_dir"]),
+            "--manifest",
+            str(sample_project["manifest"]),
+            "--color-report",
+            str(sample_project["color_report"]),
             "--out",
             str(out_path),
             "--allow-no-images",

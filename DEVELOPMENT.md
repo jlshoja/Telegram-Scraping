@@ -40,13 +40,19 @@ in `tests/conftest.py`. It covers:
 
 - Persian/Arabic text normalization and color keys
 - Category affix stripping, matching, aliases, unmatched handling
-- Color parsing, color-map loading, lookup rules, filename color detection,
-  variation image matching
-- Local image discovery, natural sorting, URL encoding
-- Settings loading, path resolution, URL date resolution
+- Color parsing, color-map loading, lookup rules, accent-folded slugs, filename
+  color tokens (Nescafé overrides), canonical color keys, variation color
+  matching (direct then canonical, gallery-first fallback)
+- Image Processing v3.0.0 filename parsing (`<Code>_<Color>[_<View>][_NN]`,
+  codes with underscores, known view tokens, duplicate counters), manifest-first
+  catalog with missing-output filtering, folder-scan fallback, gallery ordering,
+  manifest uncertainty/mismatch warnings, `color-report.xlsx` `missing` loading
+- Settings loading, path resolution, URL date resolution, optional
+  manifest/color-report fields
 - End-to-end builder behavior: required images, `--allow-no-images`, discount
   guard, duplicate/invalid/no-name handling, unknown colors, missing stock,
-  category standardization, code filtering, CLI overrides
+  category standardization, code filtering, manifest fallback scan, missing
+  image report warnings, CLI overrides
 
 Telegram/network integration is intentionally not tested because that code has
 been removed.
@@ -77,14 +83,19 @@ Add Persian→English to `color_mapping.xlsx`, or add an alias in
 ### Add a category alias or subcategory
 Edit `standard_categories.xlsx` or `settings.json` → `category_aliases`.
 
-### Change the images directory
+### Change the images directory or Image Processing reports
 Edit `settings.json` → `files.images_dir` (default
-`../Image Processing/data/output/site-ready`), or pass `--images-dir` for a
-single run.
+`../Image Processing/data/output/site-ready`), `files.manifest` (default
+`../Image Processing/data/reports/manifest.json`), and `files.color_report`
+(default `../Image Processing/data/reports/color-report.xlsx`). For a single
+run pass `--images-dir`, `--manifest`, or `--color-report`. Never edit or delete
+files under `Image Processing/data/` from this project.
 
 ### Debug one product
-Run with `--codes <CODE> --allow-no-images` and inspect `woocommerce_import.xlsx`
-and the printed warnings/summary. For temporary output use `--out`.
+Run with `--codes <CODE> --allow-no-images --out temp.xlsx` and inspect the
+output and printed warnings/summary. When a manifest is available, the printed
+`image source: manifest ...` line confirms it was used; otherwise the builder
+reports why it fell back to folder scanning.
 
 ## Git Workflow
 

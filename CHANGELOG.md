@@ -1,5 +1,47 @@
 # Changelog
 
+## 2026-12-27 — Image Processing v3.0.0 manifest-first images
+
+### Changed
+- Image discovery now uses the Image Processing v3.0.0 layout: one
+  `ImageCatalog` reads `data/reports/manifest.json` (`output`, `code`, `color`,
+  `view`, `featured`, `matched`, `uncertain`, `allowed`) and validates outputs
+  against `data/output/site-ready/<CODE>/`, filtering missing files and
+  surfacing manifest warnings. Missing/invalid manifests or products fall back
+  to scanning site-ready folders.
+- Product image filenames follow the new standard
+  `<ProductCode>_<Color>[_<View>][_NN].webp`: product code is authoritative from
+  manifest/folder (underscores preserved), only known view tokens (`Main`,
+  `Gallery_01`, `Front`, `Side`, `Back`, `Top`, `Top_01`, `Top_02`) are
+  recognized, and a trailing `_NN` is a duplicate counter.
+- Main image is the manifest `featured` entry / `view == Main` (fallback first
+  image in gallery order); gallery is ordered by view rank then natural
+  filename order.
+- Variation color matching uses `color_mapping.xlsx` plus direct slugs and
+  canonical color families (e.g. `Pistachio_Green`/`Pistachio Green` ↔
+  `pistachio`, `Navy_Blue` ↔ `navy`, `Mocha` ↔ `mocha`), with `Nescafe` and
+  `Dark_Nescafe` filename token mappings for `Café au Lait (Nescafé)` and
+  `Dark Café au Lait (Nescafé)`. Gallery candidates are preferred over main.
+- `color-report.xlsx` `missing` rows are surfaced as per-code warnings and
+  counted in `stats["missing_image_reports"]` instead of assuming an image
+  exists.
+- Slug generation now folds accents (e.g. `Café` → `cafe`).
+- `settings.json`: added `files.manifest` and `files.color_report`; removed the
+  obsolete `images.main_name_pattern` and `images.stopwords` settings.
+- CLI: added additive `--manifest` and `--color-report` overrides; preserved
+  existing flags and the 39-column output layout.
+
+### Removed
+- Old filename heuristics: `find_product_images`, `is_main_filename`,
+  `detect_filename_color`, `image_keywords`, `match_color_image`, and the
+  main-name regex/stopwords settings.
+
+### Tests
+- Updated and expanded the offline pytest suite for the filename parser,
+  manifest-first catalog and scan fallback, gallery ordering, canonical color
+  matching, Nescafé overrides, missing-report warnings, settings fields, and
+  end-to-end builder behavior (43 tests).
+
 ## 2026-12-25 — Multi-format category cell parsing
 
 ### Fixed

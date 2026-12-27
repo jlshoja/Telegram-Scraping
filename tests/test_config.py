@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import REPO_ROOT
 from luxbaz_import_builder.config import (
     Settings,
     project_path,
@@ -52,7 +53,18 @@ def test_settings_resolve_and_overrides(sample_project):
     assert settings.resolve("relative/path.xlsx") == (
         settings.base_dir / "relative/path.xlsx"
     )
+    assert settings.manifest == sample_project["manifest"]
+    assert settings.color_report == sample_project["color_report"]
     updated = settings.with_overrides(require_images=False, image_url_base="https://x/")
     assert updated.require_images is False
     assert updated.image_url_base == "https://x/"
     assert settings.require_images is True
+
+
+def test_settings_manifest_and_color_report_are_optional(tmp_path):
+    cfg = json.loads((REPO_ROOT / "settings.json").read_text(encoding="utf-8"))
+    cfg["files"].pop("manifest")
+    cfg["files"].pop("color_report")
+    settings = Settings.from_dict(cfg, base_dir=tmp_path)
+    assert settings.manifest is None
+    assert settings.color_report is None

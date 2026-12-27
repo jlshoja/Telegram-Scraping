@@ -23,12 +23,12 @@ from .categories import load_standard_categories, standardize_category
 from .colors import (
     load_color_map,
     lookup_color,
-    match_color_image,
+    match_variation_image,
     parse_colors,
     slugify,
 )
 from .config import DEFAULT_SETTINGS_FILE, Settings
-from .images import find_product_images, image_url
+from .images import ImageCatalog, image_url, load_missing_report
 from .text import color_key, normalize
 
 
@@ -81,6 +81,12 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
         for key, value in settings.extra_color_slugs.items()
         if value
     }
+    catalog = ImageCatalog(
+        settings.images_dir,
+        manifest_path=settings.manifest,
+        extensions=settings.image_extensions,
+    )
+    missing_report, report_warnings = load_missing_report(settings.color_report)
 
     # Categories are always standardized here by default so the import sheet
     # is correct even if the database was not pre-processed.
@@ -136,7 +142,7 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
 
     out_rows = []
     stats = collections.Counter()
-    warnings = []
+    warnings = list(report_warnings)
     seen_codes = set()
     missing_colors = set()
 
@@ -156,6 +162,14 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
             stats["duplicate"] += 1
             continue
         seen_codes.add(code)
+
+        for missing_color, problem in missing_report.get(code, ()):
+            warnings.append(
+                f"row {excel_row}: {code} missing image"
+                + (f" for {missing_color}" if missing_color else "")
+                + f": {problem}"
+            )
+            stats["missing_image_reports"] += 1
 
         name = cell(row, header_index, src_cols["name"])
         if name in (None, "") or str(name).strip() in settings.missing_names:
@@ -254,12 +268,9 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
             dimension = str(dimension)
         strap = cell(row, header_index, src_cols.get("strap"))
 
-        main_image, gallery_images = find_product_images(
-            settings.images_dir,
-            code,
-            settings.image_extensions,
-            settings.image_main_pattern,
-        )
+        product_images = catalog.get(code)
+        main_image = product_images.main
+        gallery_images = product_images.gallery
         if not main_image and not gallery_images:
             stats["no_images"] += 1
             if require_images:
@@ -361,13 +372,17 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
             variation[out_fields["attribute_name_color"]] = (
                 values["color_attribute_name"]
             )
-            variation_image, color_matched = match_color_image(
+            candidates = list(product_images.gallery_records)
+            if product_images.main_record is not None:
+                candidates.append(product_images.main_record)
+            variation_record, color_matched = match_variation_image(
                 color_map,
                 color_name,
-                gallery_images,
-                main_image,
+                candidates,
                 settings.color_aliases,
-                settings.image_stopwords,
+            )
+            variation_image = (
+                variation_record.path if variation_record is not None else None
             )
             if variation_image:
                 variation[out_fields["images"]] = image_url(
@@ -386,6 +401,8 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
                 ] += 1
             out_rows.append(variation)
             stats["variations"] += 1
+
+    warnings.extend(catalog.warnings)
 
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -418,6 +435,15 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
         )
         print("mode: --allow-no-images (image columns left empty when missing)")
     print(f"image url base: {settings.image_url_base}")
+    if catalog.using_manifest:
+        print(f"image source: manifest {settings.manifest}")
+    else:
+        print(f"image source: folder scan {settings.images_dir}")
+    if stats["missing_image_reports"]:
+        print(
+            f"missing image report entries applied: "
+            f"{stats['missing_image_reports']}"
+        )
     if std_map:
         print(
             f"categories: {stats['category_fixed']} standardized against "
@@ -466,6 +492,8 @@ def main(argv=None):
     ap.add_argument("--out", help="override settings.files.output")
     ap.add_argument("--color-map", help="override settings.files.color_map")
     ap.add_argument("--images-dir", help="override settings.files.images_dir")
+    ap.add_argument("--manifest", help="override settings.files.manifest")
+    ap.add_argument("--color-report", help="override settings.files.color_report")
     ap.add_argument("--image-base", help="override settings.images.url_base")
     ap.add_argument(
         "--allow-no-images",
@@ -492,6 +520,10 @@ def main(argv=None):
         overrides["color_map"] = settings.resolve(args.color_map)
     if args.images_dir:
         overrides["images_dir"] = settings.resolve(args.images_dir)
+    if args.manifest:
+        overrides["manifest"] = settings.resolve(args.manifest)
+    if args.color_report:
+        overrides["color_report"] = settings.resolve(args.color_report)
     if args.image_base:
         overrides["image_url_base"] = args.image_base
     if args.allow_no_images:
