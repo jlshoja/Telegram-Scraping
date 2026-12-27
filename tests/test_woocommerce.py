@@ -201,6 +201,28 @@ def test_no_fix_categories_keeps_raw_category_value(sample_project):
     assert value(rows, "FA-1002", "categories") == "کیف زنانه>کیف دوشی"
 
 
+def test_blank_rows_are_ignored_but_nonempty_missing_code_rows_counted(
+    sample_project,
+):
+    source = sample_project["source"]
+    wb = openpyxl.load_workbook(source)
+    ws = wb.active
+    ws.append([None] * 11)
+    ws.append(["", "   ", None, None, None, None, None, None, None, None, None])
+    ws.append([None, "ردیف بدون کد", None, 100, None, None, None, None, None, None, None])
+    wb.save(source)
+    wb.close()
+
+    settings = sample_project["settings"].with_overrides(require_images=False)
+    stats = build_import_sheet(settings, codes="FA-1001")
+
+    # Fixture already has one non-empty no-code row ("بدون کد"), plus the
+    # non-empty row appended above; the two completely blank rows must not
+    # increment no_code.
+    assert stats["no_code"] == 2
+    assert stats["products"] == 1
+
+
 def test_summary_stats_ignore_products_skipped_for_missing_images(
     sample_project,
 ):

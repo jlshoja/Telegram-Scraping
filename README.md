@@ -101,6 +101,8 @@ You can also call the menu directly: `run.bat 1`, `run.bat 2`.
 - **Product selection:** only rows with a valid code matching `code_pattern`
   (`PREFIX-NUMBER`), a product name (or fallback `اسامی محصولات`), and a regular
   price are exported. Duplicate codes are skipped after the first occurrence.
+  Completely blank rows are ignored silently; non-empty rows without a product
+  code are counted under `No code` in the skipped-rows table.
 - **Discounts:** `قیمت تخفیف خورده` is written as `sale_price` with
   `sale_tag` only when `0 < sale < regular_price`; otherwise it is ignored with
   a warning and the row is exported without a discount.

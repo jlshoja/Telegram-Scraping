@@ -49,6 +49,19 @@ def cell(row, header_index, name):
     return value
 
 
+def is_empty_row(row):
+    """Return True when every cell is None or blank text."""
+    for value in row:
+        if value is None:
+            continue
+        if isinstance(value, str):
+            if value.strip():
+                return False
+        else:
+            return False
+    return True
+
+
 def as_number(value):
     """Return int/float for numeric cells (or numeric strings), else None."""
     if value is None or isinstance(value, bool):
@@ -148,6 +161,8 @@ def build_import_sheet(settings: Settings, codes="", no_fix_categories=False):
     missing_colors = set()
 
     for excel_row, row in enumerate(rows, 2):
+        if is_empty_row(row):
+            continue
         raw_code = cell(row, header_index, src_cols["code"])
         if raw_code in (None, ""):
             stats["no_code"] += 1

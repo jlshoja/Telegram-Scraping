@@ -43,13 +43,16 @@
 - Discounted-product and category-standardization summary counters now only
   include products that are actually exported; products skipped for missing
   images no longer inflate those counts or emit category warnings.
+- Completely blank source rows are ignored silently instead of inflating the
+  `No code` skipped count; non-empty rows without a product code are still
+  counted and reported.
 
 ### Tests
 - Updated and expanded the offline pytest suite for the filename parser,
   manifest-first catalog and scan fallback, gallery ordering, canonical color
   matching, Nescafé overrides, missing-report warnings, settings fields,
-  exported-only stats, table report formatting, and end-to-end builder
-  behavior (45 tests).
+  exported-only stats, blank-row handling, table report formatting, and
+  end-to-end builder behavior (46 tests).
 
 ## 2026-12-25 — Multi-format category cell parsing
 
